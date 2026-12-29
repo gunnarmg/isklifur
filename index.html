@@ -124,7 +124,7 @@ svg{display:block;max-width:100%;height:auto}
     <h2>Hvernig þetta er reiknað</h2>
     <p style="margin-top:8px">Hiti hvers svæðis er veginn úr allt að fjórum næstu sjálfvirku veðurstöðvum og leiðréttur fyrir hæð (0,65° á hverja 100 m). Hver frostdagur bætir 0,6 × meðalfrosti dagsins við stuðulinn (frost umfram 8° telst ekki með). Hlákudagur dregur frá 1,2 × meðalhita, og rigning í spánni dregur frá að auki. Stuðullinn er á bilinu 0–100. Vika með um 7° frosti gefur um 30 (líklega klifranlegt), en góður ís (60) þarf um tvær vikur.</p>
     <p>Spáin kemur frá Open-Meteo og er hliðruð þannig að hún passi við mælingar síðustu sjö daga á hverju svæði.</p>
-    <p><b>Aðstæðulýsingar.</b> Undir hverju svæði má skrá hvernig aðstæður voru valinn dag. Hnappurinn opnar forútfyllta færslu á GitHub (krefst GitHub-aðgangs). Staðfestar lýsingar færa stuðulinn þann dag inn á það bil sem lýsingin segir til um, og útreikningurinn heldur áfram þaðan.</p>
+    <p><b>Aðstæðulýsingar.</b> Undir hverju svæði má skrá hvernig aðstæður voru valinn dag. Hnappurinn opnar forútfyllt form þar sem hver sem er getur sent inn, án innskráningar. Lýsingarnar færa stuðulinn þann dag inn á það bil sem lýsingin segir til um, og útreikningurinn heldur áfram þaðan.</p>
     <p><b>Fyrirvarar.</b> Þetta er gróft mat, ekki aðstæðufrétt. Hnit og hæð svæðanna eru áætluð. Líkanið tekur hvorki tillit til vatnsframboðs, áttarhorns, sólar né vinds, og það er aðeins borið saman við tólf aðstæðulýsingar af Ísalp (Brynjudalur 2015–16 og þráðurinn 2024–25). Vatnslitlar sprænur frjósa hraðar en stuðullinn segir og vatnsmiklir fossar hægar. Gögnin uppfærast tvisvar á dag.</p>
     <p>Gögn: <a href="https://api.vedur.is/weather/">Veðurstofa Íslands, veðurathuganir</a> · <a href="https://open-meteo.com/">Open-Meteo, veðurspá</a> · <a href="https://www.isalp.is/en/category/crag">Ísalp, klifursvæði</a></p>
   </section>
@@ -163,7 +163,22 @@ const BAND=[[0,9],[10,24],[25,59],[60,100]];
 const REPO='gunnarmg/isklifur';
 const FB=['Enginn ís','Þunnt','Klifranlegt','Góður ís'];
 const esc=s=>String(s).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-const fbUrl=(c,date,lv)=>'https://github.com/'+REPO+'/issues/new?labels=adstaedur&title='+encodeURIComponent('Aðstæður: '+c.n+' '+date)+'&body='+encodeURIComponent('svæði: '+c.n+'\ndagur: '+date+'\nmat: '+lv+'\n\nLýsing: ');
+const SHEET_CSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vS71ayv4C5foSShjwGIVsb3HecNhcnqGjumdvrJ-k8RSGexCgrtKJdSp7cxZ2101RCdImeVINEwIKn_/pub?gid=755942525&single=true&output=csv';
+const FORM_URL='https://docs.google.com/forms/d/e/1FAIpQLScwYTn60q5AXxQmYwNUIKMMhut2vf8WLNWivmk-JHgNiEhSaA/viewform';
+const FORM_OPT=['0 - Enginn ís','1- Þunnt','2 - Klifranlegt','3 - Góður ís'];
+const fbUrl=(c,date,lv)=>FORM_URL+'?usp=pp_url&entry.1422766050='+encodeURIComponent(c.n)+'&entry.492511006='+date+'&entry.285858856='+encodeURIComponent(FORM_OPT[lv]);
+function parseCSV(s){const rows=[];let row=[],f='',q=false;for(let i=0;i<s.length;i++){const ch=s[i];
+  if(q){if(ch==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+  else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(ch!=='\r')f+=ch}
+  if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
+function sheetReports(csv,names){const rows=parseCSV(csv);if(rows.length<2)return [];
+  const H=rows[0].map(h=>h.trim().toLowerCase()),ix=n=>H.indexOf(n),iC=ix('svæði'),iD=ix('dagur'),iM=ix('mat'),iL=ix('lýsing');
+  if(iC<0||iD<0||iM<0)return [];
+  const today=new Date().toISOString().slice(0,10),out=[];
+  for(const r of rows.slice(1)){const crag=names[(r[iC]||'').trim().toLowerCase()],date=(r[iD]||'').trim(),lv=parseInt((r[iM]||'').trim()[0],10);
+    if(!crag||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today||!(lv>=0&&lv<=3))continue;
+    out.push({crag,date,level:lv,note:iL>=0?(r[iL]||'').trim().slice(0,200):''})}
+  return out}
 const level=v=>v>=60?3:v>=25?2:v>=10?1:0;
 const LBL=['Lítill ís','Þunnt, í mótun','Líklega klifranlegt','Góður ís'];
 let sel=0, selCrag=null;
@@ -257,8 +272,13 @@ function pick(i){selCrag=selCrag===i?null:i;drawMaps();drawList();if(selCrag!==n
 for(const id of ['map','inset']){const m=document.getElementById(id);
   m.addEventListener('click',e=>{const d=e.target.closest('.dot');if(d)pick(+d.dataset.i)});
   m.addEventListener('keydown',e=>{const d=e.target.closest('.dot');if(d&&(e.key==='Enter'||e.key===' ')){e.preventDefault();pick(+d.dataset.i)}})}
-fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(D=>{
+Promise.all([
+  fetch('data.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),
+  fetch(SHEET_CSV,{cache:'no-store',credentials:'omit'}).then(r=>r.ok?r.text():'').catch(()=>'')
+]).then(([D,csv])=>{
   CRAGS=D.crags;GEN=D.generated;
+  const names={};CRAGS.forEach(c=>names[c.n.toLowerCase()]=c.n);
+  D.reports=(D.reports||[]).concat(sheetReports(csv,names));
   const last=D.obsDates[D.obsDates.length-1];
   DATES=D.obsDates.concat(D.fcDates.filter(d=>d>last));
   NOBS=D.obsDates.length;NFC=DATES.length-NOBS;FIRST=Math.max(0,NOBS-14);

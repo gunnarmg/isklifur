@@ -34,6 +34,9 @@ Raunverulegar lýsingar leiðrétta stuðulinn: á degi lýsingar er hann færð
 matsins (0 = enginn ís, 1 = þunnt, 2 = klifranlegt, 3 = góður ís) og reiknað áfram þaðan.
 
 - `scripts/reports.json` – lýsingar skráðar beint í repo-ið.
-- GitHub issues með merkinu `adstaedur` – hnapparnir á síðunni opna forútfyllt issue.
+- Google Form – hnapparnir á síðunni opna forútfyllt form sem hver sem er getur sent.
+  Svörin lenda í Google Sheet sem síðan les beint (birt sem CSV), svo þau gilda innan
+  nokkurra mínútna. Eyddu röð úr töflunni til að ógilda lýsingu.
+- GitHub issues með merkinu `adstaedur` – lesin inn í `data.json` af daglegu keyrslunni.
   Aðeins þeir sem hafa réttindi á repo-inu geta sett merkið, svo lýsingar frá öðrum
   teljast ekki fyrr en eigandi bætir merkinu við. Taktu merkið af til að ógilda lýsingu.
