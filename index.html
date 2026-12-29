@@ -171,11 +171,12 @@ function parseCSV(s){const rows=[];let row=[],f='',q=false;for(let i=0;i<s.lengt
   if(q){if(ch==='"'){if(s[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
   else if(ch==='"')q=true;else if(ch===','){row.push(f);f=''}else if(ch==='\n'){row.push(f);rows.push(row);row=[];f=''}else if(ch!=='\r')f+=ch}
   if(f!==''||row.length){row.push(f);rows.push(row)}return rows}
+const isoDate=s=>{const m=s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})$/);return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):s};
 function sheetReports(csv,names){const rows=parseCSV(csv);if(rows.length<2)return [];
   const H=rows[0].map(h=>h.trim().toLowerCase()),ix=n=>H.indexOf(n),iC=ix('svæði'),iD=ix('dagur'),iM=ix('mat'),iL=ix('lýsing');
   if(iC<0||iD<0||iM<0)return [];
   const today=new Date().toISOString().slice(0,10),out=[];
-  for(const r of rows.slice(1)){const crag=names[(r[iC]||'').trim().toLowerCase()],date=(r[iD]||'').trim(),lv=parseInt((r[iM]||'').trim()[0],10);
+  for(const r of rows.slice(1)){const crag=names[(r[iC]||'').trim().toLowerCase()],date=isoDate((r[iD]||'').trim()),lv=parseInt((r[iM]||'').trim()[0],10);
     if(!crag||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today||!(lv>=0&&lv<=3))continue;
     out.push({crag,date,level:lv,note:iL>=0?(r[iL]||'').trim().slice(0,200):''})}
   return out}
