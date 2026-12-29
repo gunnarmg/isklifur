@@ -4,9 +4,12 @@ on:
   schedule:
     - cron: "23 7,13 * * *"   # tvisvar á dag (UTC)
   workflow_dispatch:
+  issues:
+    types: [opened, edited, labeled, unlabeled, deleted]
 
 permissions:
   contents: write
+  issues: read
 
 concurrency:
   group: update-data
@@ -14,6 +17,8 @@ concurrency:
 
 jobs:
   update:
+    # Aðstæðulýsingar teljast aðeins ef issue ber merkið 'adstaedur'
+    if: github.event_name != 'issues' || github.event.action == 'unlabeled' || github.event.action == 'deleted' || contains(github.event.issue.labels.*.name, 'adstaedur')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,6 +27,8 @@ jobs:
           python-version: "3.12"
       - name: Sækja gögn
         run: python scripts/fetch.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       - name: Vista data.json
         run: |
           if git diff --quiet -- data.json; then

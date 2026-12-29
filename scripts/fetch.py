@@ -3,14 +3,16 @@
 
 Notar aðeins staðalsafn Python. Keyrt daglega af GitHub Actions.
 """
-import csv, io, json, math, sys, time, urllib.parse, urllib.request
+import csv, io, json, math, os, re, sys, time, urllib.parse, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 VEDUR = "https://api.vedur.is/weather"
 METEO = "https://api.open-meteo.com/v1/forecast"
-OBS_DAYS = 30        # fjöldi daga af mælingum
+OBS_DAYS = 90        # fjöldi daga af mælingum
+REPO = "gunnarmg/isklifur"
+LABEL = "adstaedur"  # aðeins issues með þessu merki teljast
 MAX_KM = 60          # hámarksfjarlægð í veðurstöð
 LAPSE = 0.0065       # °C á metra
 UA = {"User-Agent": "isklifur (github.com/gunnarmg/isklifur)"}
@@ -57,6 +59,51 @@ def station_days(sid, d_from, d_to):
                 out[row["time"][:10]] = float(t)
     _cache[sid] = out
     time.sleep(0.15)
+    return out
+
+
+def load_reports(crags):
+    """Aðstæðulýsingar: scripts/reports.json + GitHub issues með merkinu LABEL.
+
+    Snið á issue (fyrstu línur í lýsingu):
+        svæði: Múlafjall
+        dagur: 2026-12-27
+        mat: 2          (0 = enginn ís, 1 = þunnt, 2 = klifranlegt, 3 = góður ís)
+        Lýsing: frjáls texti
+    """
+    names = {c["n"].lower(): c["n"] for c in crags}
+    out = []
+    try:
+        for r in json.loads((ROOT / "scripts" / "reports.json").read_text(encoding="utf-8")):
+            n = names.get(str(r.get("crag", "")).lower())
+            if n and re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(r.get("date", ""))) and r.get("level") in (0, 1, 2, 3):
+                out.append({"crag": n, "date": r["date"], "level": r["level"], "note": str(r.get("note", ""))[:200]})
+    except FileNotFoundError:
+        pass
+    try:
+        url = f"https://api.github.com/repos/{REPO}/issues?labels={LABEL}&state=all&per_page=100"
+        req = urllib.request.Request(url, headers={**UA, "Accept": "application/vnd.github+json"})
+        tok = os.environ.get("GITHUB_TOKEN")
+        if tok:
+            req.add_header("Authorization", f"Bearer {tok}")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            issues = json.loads(r.read().decode("utf-8"))
+        for it in issues:
+            if "pull_request" in it:
+                continue
+            body = it.get("body") or ""
+            m_c = re.search(r"^\s*sv[æa][ðd]i:\s*(.+?)\s*$", body, re.M | re.I)
+            m_d = re.search(r"^\s*dagur:\s*(\d{4}-\d{2}-\d{2})\s*$", body, re.M | re.I)
+            m_l = re.search(r"^\s*mat:\s*([0-3])\b", body, re.M | re.I)
+            m_n = re.search(r"^\s*L[ýy]sing:\s*(.*)$", body, re.M | re.I)
+            n = names.get(m_c.group(1).lower()) if m_c else None
+            if not (n and m_d and m_l):
+                continue
+            out.append({"crag": n, "date": m_d.group(1), "level": int(m_l.group(1)),
+                        "note": (m_n.group(1).strip() if m_n else "")[:200], "url": it.get("html_url", "")})
+    except Exception as e:  # lýsingar mega ekki stöðva veðuruppfærsluna
+        print(f"Viðvörun: náði ekki aðstæðulýsingum af GitHub: {e}")
+    out.sort(key=lambda r: r["date"])
     return out
 
 
@@ -126,7 +173,8 @@ def main():
             sys.exit("Göt í spá; data.json ekki uppfært.")
 
     data = {"generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ"),
-            "obsDates": obs_dates, "fcDates": fc_dates, "crags": rows}
+            "obsDates": obs_dates, "fcDates": fc_dates, "crags": rows,
+            "reports": load_reports(crags)}
     (ROOT / "data.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"Skrifaði data.json: mælingar {obs_dates[0]}..{obs_dates[-1]}, spá til {fc_dates[-1]}, {len(rows)} svæði")
 

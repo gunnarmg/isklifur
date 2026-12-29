@@ -27,3 +27,13 @@ vatnsframboðs, áttarhorns, sólar eða vinds.
 - [Veðurstofa Íslands – veðurathuganir](https://api.vedur.is/weather/)
 - [Open-Meteo – veðurspá](https://open-meteo.com/) (ókeypis aðgangur er ekki ætlaður til nota í atvinnuskyni)
 - [Ísalp – klifursvæði](https://www.isalp.is/en/category/crag)
+
+## Aðstæðulýsingar
+
+Raunverulegar lýsingar leiðrétta stuðulinn: á degi lýsingar er hann færður inn á bil
+matsins (0 = enginn ís, 1 = þunnt, 2 = klifranlegt, 3 = góður ís) og reiknað áfram þaðan.
+
+- `scripts/reports.json` – lýsingar skráðar beint í repo-ið.
+- GitHub issues með merkinu `adstaedur` – hnapparnir á síðunni opna forútfyllt issue.
+  Aðeins þeir sem hafa réttindi á repo-inu geta sett merkið, svo lýsingar frá öðrum
+  teljast ekki fyrr en eigandi bætir merkinu við. Taktu merkið af til að ógilda lýsingu.
